@@ -11,7 +11,7 @@ svg = render(build_pods(day, gh, blog), build_lines(day, gh, blog), *load_avatar
 root = ET.fromstring(svg)  # must be valid XML despite &, <, quotes
 assert root.tag.endswith("svg")
 assert "a&amp;b" in svg and "&lt;tags&gt;" in svg
-assert "login:" in svg and "kubectl get pods" in svg and "Completed" in svg and "2y" in svg
+assert "login:" in svg and "kubectl get pods" in svg and "2y" in svg
 # empty feeds still render
 ET.fromstring(render(build_pods(day, {}, {}), build_lines(day, {}, {}), *load_avatar()))
 for s in chips().values():

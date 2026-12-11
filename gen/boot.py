@@ -91,8 +91,7 @@ def build_pods(today, gh, blog):
     rows = [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[:2]]
     if blog:
         rows.append(("blog", "fferrando-cc", "Running", age(today, blog["first"])))
-    repos = gh.get("pods", [])
-    for name, created, pushed in repos[:5] + repos[-2:] if len(repos) > 7 else repos:
+    for name, created, pushed in gh.get("pods", [])[:5]:  # 5 most recently pushed
         up = (today - pushed).days <= ACTIVE_DAYS
         rows.append(("dev", name, "Running" if up else "Completed", age(today, created)))
     rows += [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[2:]]
