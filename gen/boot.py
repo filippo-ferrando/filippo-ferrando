@@ -1,4 +1,4 @@
-"""Render the profile README: a fastfetch-style splash over a gruvbox dmesg boot log,
+"""Render the profile README: ASCII portrait + `kubectl get pods -A` over a gruvbox dmesg boot log,
 plus a tmux/powerline-style status bar of link segments (the hrefs live in README.md).
 
 usage: boot.py OUTDIR   -> OUTDIR/boot.svg, OUTDIR/links/<name>.svg
@@ -6,7 +6,6 @@ usage: boot.py OUTDIR   -> OUTDIR/boot.svg, OUTDIR/links/<name>.svg
 avatar.txt / avatar.col are a one-off ASCII conversion of the fferrando.cc portrait
 (chars, and one 3-digit hex color per char). They are the fbcon "Tux" of this boot.
 """
-import collections
 import datetime
 import email.utils
 import html
@@ -21,19 +20,21 @@ import xml.etree.ElementTree as ET
 USER = os.environ.get("GITHUB_REPOSITORY_OWNER", "filippo-ferrando")
 RSS = "https://fferrando.cc/rss.xml"
 HERE = pathlib.Path(__file__).parent
-JOINED = datetime.date(2019, 9, 9)  # GitHub account creation = "uptime"
+# pods that aren't repos: (namespace, name, start date or None -> AGE <unknown>, like kubectl)
+LIFE = [("work", "elemento-swe", datetime.date(2024, 2, 1)), ("uni", "polito-cybersec", datetime.date(2025, 9, 1)),
+        ("garage", "kart-mechanic", datetime.date(2022, 9, 1)), ("garage", "guitar", datetime.date(2009, 1, 1))]
+ACTIVE_DAYS = 90  # repos pushed within this window are Running, older ones Completed
 
 BG, BG1, BG2, FG, GRAY = "#282828", "#3c3836", "#504945", "#ebdbb2", "#928374"
 RED, GREEN, YELLOW, BLUE, PURPLE, AQUA, ORANGE = (
     "#fb4934", "#b8bb26", "#fabd2f", "#83a598", "#d3869b", "#8ec07c", "#fe8019")
-NORMAL = ["#282828", "#cc241d", "#98971a", "#d79921", "#458588", "#b16286", "#689d6a", "#a89984"]
-BRIGHT = ["#928374", RED, GREEN, YELLOW, BLUE, PURPLE, AQUA, FG]
 FONT = "ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace"
 E = html.escape
 
 W, PAD = 860, 24
 AV_SIZE, AV_LH = 6, 7.2               # avatar: 100 cols * 3.6px = 360px
-INFO_X, INFO_SIZE, INFO_LH = 420, 15, 22
+POD_X, POD_SIZE, POD_LH = 400, 13, 21
+POD_COLS = (W - PAD - POD_X) * 10 // (POD_SIZE * 6)   # chars that fit beside the avatar
 LOG_SIZE, LOG_LH = 14, 20
 MSG_MAX = 82                          # chars after the timestamp before truncation
 
@@ -54,13 +55,11 @@ def github():
     if os.environ.get("GITHUB_TOKEN"):
         hdr["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     data = json.loads(fetch(f"https://api.github.com/users/{USER}/repos?sort=pushed&per_page=100", hdr))
-    own = [r for r in data if not r["fork"] and r["name"] != USER]
-    langs = collections.Counter(r["language"] for r in own if r["language"])
+    own = [r for r in data if not r["fork"] and not r["archived"] and r["name"] != USER]
+    day = lambda ts: datetime.date.fromisoformat(ts[:10])
     return {
-        "recent": [(r["name"], (r["description"] or "").strip()) for r in own if not r["archived"]][:6],
-        "repos": len(own),
-        "stars": sum(r["stargazers_count"] for r in own),
-        "langs": [l for l, _ in langs.most_common(4)],
+        "recent": [(r["name"], (r["description"] or "").strip()) for r in own][:6],
+        "pods": [(r["name"], day(r["created_at"]), day(r["pushed_at"])) for r in own],
     }
 
 
@@ -68,7 +67,7 @@ def posts():
     items = [(email.utils.parsedate_to_datetime(it.findtext("pubDate")).date(), it.findtext("title").strip())
              for it in ET.fromstring(fetch(RSS)).iter("item")]
     items.sort(reverse=True)  # the feed isn't in date order
-    return {"recent": [(t, d.isoformat()) for d, t in items[:3]], "count": len(items)}
+    return {"recent": [(t, d.isoformat()) for d, t in items[:3]], "first": items[-1][0]}
 
 
 def safe(fn):
@@ -79,27 +78,25 @@ def safe(fn):
         return {}
 
 
-def build_info(today, gh, blog):
-    months = (today.year - JOINED.year) * 12 + today.month - JOINED.month
-    info = [
-        ("OS", "Arch Linux btw"),
-        ("Host", "Elemento Cloud · SWE"),
-        ("Uni", "PoliTO · Cybersecurity"),
-        ("Uptime", f"{months // 12} years, {months % 12} months"),
-        ("Location", "Cuneo, IT"),
-    ]
-    if gh:
-        info.append(("Packages", f"{gh['repos']} repos, {gh['stars']} stars"))
-        info.append(("Languages", " · ".join(gh["langs"])))
-    info += [
-        ("Interests", "kernels · KVM · eBPF"),
-        ("Editor", "neovim"),
-        ("Theme", "gruvbox-dark"),
-    ]
+def age(today, since):
+    """kubectl-style AGE: 45d, 2y118d."""
+    if since is None:
+        return "<unknown>"
+    d = (today - since).days
+    return f"{d}d" if d < 365 else f"{d // 365}y{d % 365}d"
+
+
+def build_pods(today, gh, blog):
+    """Rows of (namespace, name, status, age); a header row is added by render."""
+    rows = [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[:2]]
     if blog:
-        info.append(("Blog", f"fferrando.cc ({blog['count']} posts)"))
-    info.append(("Off-duty", "karting · guitar"))
-    return info
+        rows.append(("blog", "fferrando-cc", "Running", age(today, blog["first"])))
+    repos = gh.get("pods", [])
+    for name, created, pushed in repos[:5] + repos[-2:] if len(repos) > 7 else repos:
+        up = (today - pushed).days <= ACTIVE_DAYS
+        rows.append(("dev", name, "Running" if up else "Completed", age(today, created)))
+    rows += [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[2:]]
+    return rows
 
 
 def build_lines(today, gh, blog):
@@ -133,7 +130,7 @@ def text(x, y, delay, spans, tail=""):
     return f'<text class="l" style="animation-delay:{delay:.2f}s" x="{x}" y="{y}">{inner}{tail}</text>'
 
 
-def render(info, lines, avatar_chars, avatar_cols):
+def render(pods, lines, avatar_chars, avatar_cols):
     rows = len(avatar_chars)
     top_h = rows * AV_LH
     log_y0 = round(PAD + top_h + 40)
@@ -158,26 +155,24 @@ def render(info, lines, avatar_chars, avatar_cols):
         out.append(text(PAD, round(PAD + (y + 1) * AV_LH, 1), y * 0.02, spans))
     out.append("</g>")
 
-    # fastfetch panel, vertically centred next to the avatar
+    # kubectl get pods -A, vertically centred next to the avatar
     t = rows * 0.02
-    n_info = len(info) + 2 + 1 + 2           # title, rule, rows, blank, two color rows
-    y = round(PAD + (top_h - n_info * INFO_LH) / 2 + INFO_LH)
-    keyw = max(len(k) for k, _ in info) + 2
-    out.append(f'<g font-size="{INFO_SIZE}">')
-    out.append(text(INFO_X, y, t, [("rdfilippo", YELLOW, True), ("@", FG, False), ("cuneo", YELLOW, True)]))
-    y += INFO_LH
-    out.append(text(INFO_X, y, t, [("-" * 15, GRAY, False)]))
-    for i, (k, v) in enumerate(info):
-        y += INFO_LH
-        out.append(text(INFO_X, y, t + 0.05 * (i + 1),
-                        [(k.ljust(keyw), YELLOW, True), (trunc(v, 44 - keyw), FG, False)]))
-    y += INFO_LH
-    t += 0.05 * (len(info) + 1)
-    for row in (NORMAL, BRIGHT):
-        out.append(f'<g class="l" style="animation-delay:{t:.2f}s">'
-                   + "".join(f'<rect x="{INFO_X + i * 28}" y="{y}" width="28" height="16" fill="{c}"/>'
-                             for i, c in enumerate(row)) + "</g>")
-        y += 16
+    table = [("NAMESPACE", "NAME", "STATUS", "AGE")] + pods
+    widths = [max(len(r[i]) for r in table) + 2 for i in range(4)]
+    widths[1] = max(8, widths[1] - max(0, sum(widths) - 2 - POD_COLS))  # squeeze NAME if too wide
+    y = round(PAD + (top_h - (len(table) + 1) * POD_LH) / 2 + POD_LH)
+    out.append(f'<g font-size="{POD_SIZE}">')
+    out.append(text(POD_X, y, t, [("$ ", GREEN, True), ("kubectl get pods -A", FG, False)]))
+    status_color = {"Running": GREEN, "Completed": GRAY, "STATUS": GRAY}
+    for i, row in enumerate(table):
+        y += POD_LH
+        cells = [c if len(c) < w - 1 else c[: w - 2] + "…" for c, w in zip(row, widths)]
+        cells = [c.ljust(w) for c, w in zip(cells, widths)]
+        hdr = i == 0
+        out.append(text(POD_X, y, t + 0.5 + 0.04 * i, [
+            (cells[0], GRAY if hdr else AQUA, hdr), (cells[1], GRAY if hdr else FG, hdr),
+            (cells[2], status_color[row[2]], hdr), (cells[3].rstrip(), GRAY, hdr)]))
+    t += 0.5 + 0.04 * len(table)
     out.append("</g>")
 
     # dmesg, full width under the splash
@@ -231,6 +226,6 @@ if __name__ == "__main__":
     outdir = pathlib.Path(sys.argv[1])
     (outdir / "links").mkdir(parents=True, exist_ok=True)
     today, gh, blog = datetime.date.today(), safe(github), safe(posts)
-    (outdir / "boot.svg").write_text(render(build_info(today, gh, blog), build_lines(today, gh, blog), *load_avatar()))
+    (outdir / "boot.svg").write_text(render(build_pods(today, gh, blog), build_lines(today, gh, blog), *load_avatar()))
     for name, svg in chips().items():
         (outdir / "links" / f"{name}.svg").write_text(svg)
