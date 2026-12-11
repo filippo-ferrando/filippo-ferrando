@@ -4,11 +4,5 @@
 </p>
 
 <p align="center">
-  <a href="https://fferrando.cc">fferrando.cc</a> ·
-  <a href="https://fferrando.cc/posts/">posts</a> (<a href="https://fferrando.cc/rss.xml">rss</a>) ·
-  <a href="https://git.fferrando.cc/rdfilippo/">git</a> ·
-  <a href="https://www.linkedin.com/in/filippo-ferrando-damillano-3809431a2/">linkedin</a> ·
-  <a href="https://t.me/FilippoFerrando">telegram</a> ·
-  <a href="mailto:fferrando@elemento.cloud">work</a> ·
-  <a href="mailto:ferrandodfilippo@ik.me">personal</a>
+  <a href="https://fferrando.cc"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/site.svg" alt="fferrando.cc" height="30"/></a><a href="https://fferrando.cc/posts/"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/posts.svg" alt="posts" height="30"/></a><a href="https://fferrando.cc/rss.xml"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/rss.svg" alt="rss" height="30"/></a><a href="https://git.fferrando.cc/rdfilippo/"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/git.svg" alt="git" height="30"/></a><a href="https://www.linkedin.com/in/filippo-ferrando-damillano-3809431a2/"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/linkedin.svg" alt="linkedin" height="30"/></a><a href="https://t.me/FilippoFerrando"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/telegram.svg" alt="telegram" height="30"/></a><a href="mailto:fferrando@elemento.cloud"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/work.svg" alt="work" height="30"/></a><a href="mailto:ferrandodfilippo@ik.me"><img src="https://raw.githubusercontent.com/filippo-ferrando/filippo-ferrando/boot-output/links/personal.svg" alt="personal" height="30"/></a>
 </p>
