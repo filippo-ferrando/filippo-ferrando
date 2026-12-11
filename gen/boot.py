@@ -20,9 +20,12 @@ import xml.etree.ElementTree as ET
 USER = os.environ.get("GITHUB_REPOSITORY_OWNER", "filippo-ferrando")
 RSS = "https://fferrando.cc/rss.xml"
 HERE = pathlib.Path(__file__).parent
-# pods that aren't repos: (namespace, name, start date or None -> AGE <unknown>, like kubectl)
-LIFE = [("work", "elemento-swe", datetime.date(2024, 2, 1)), ("uni", "polito-cybersec", datetime.date(2025, 9, 1)),
-        ("garage", "kart-mechanic", datetime.date(2022, 9, 1)), ("garage", "guitar", datetime.date(2009, 1, 1))]
+# pods that aren't repos: (namespace, name, status, start date or None -> AGE <unknown>, like kubectl)
+LIFE = [("work", "elemento-swe", "Running", datetime.date(2024, 2, 1)),
+        ("uni", "polito-cybersec", "Running", datetime.date(2025, 9, 1)),
+        ("uni", "unito-cs", "Completed", datetime.date(2022, 9, 1)),  # graduated July 2025
+        ("garage", "kart-mechanic", "Running", datetime.date(2022, 9, 1)),
+        ("garage", "guitar", "Running", datetime.date(2009, 1, 1))]
 ACTIVE_DAYS = 90  # repos pushed within this window are Running, older ones Completed
 
 BG, BG1, BG2, FG, GRAY = "#282828", "#3c3836", "#504945", "#ebdbb2", "#928374"
@@ -88,13 +91,13 @@ def age(today, since):
 
 def build_pods(today, gh, blog):
     """Rows of (namespace, name, status, age); a header row is added by render."""
-    rows = [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[:2]]
+    rows = [(ns, name, st, age(today, since)) for ns, name, st, since in LIFE[:3]]
     if blog:
         rows.append(("blog", "fferrando-cc", "Running", age(today, blog["first"])))
     for name, created, pushed in gh.get("pods", [])[:5]:  # 5 most recently pushed
         up = (today - pushed).days <= ACTIVE_DAYS
         rows.append(("dev", name, "Running" if up else "Completed", age(today, created)))
-    rows += [(ns, name, "Running", age(today, since)) for ns, name, since in LIFE[2:]]
+    rows += [(ns, name, st, age(today, since)) for ns, name, st, since in LIFE[3:]]
     return rows
 
 
